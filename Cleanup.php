@@ -2,7 +2,7 @@
 /*
 Plugin Name: Plugin Cleanup
 Description: Find and safely delete inactive plugins with all their files and detected data — including orphaned files from previously removed plugins. Deletions can be backed up and restored, and every action supports a dry-run preview.
-Version: 3.1.0
+Version: 3.1.1
 Author: Fahad4x4
 Author URI: https://github.com/fahad4x4
 License: MIT
@@ -31,7 +31,7 @@ $thisfile = basename(__FILE__, ".php");
 // ============================================================================
 define('CLEANUP_LOG_FILE', GSDATAOTHERPATH . 'cleanup_audit.log');
 define('CLEANUP_MAX_FILE_SIZE', 10485760); // 10MB limit for single file operations
-define('CLEANUP_VERSION', '3.1.0');
+define('CLEANUP_VERSION', '3.1.1');
 
 // ============================================================================
 // TRANSLATIONS
@@ -227,6 +227,13 @@ add_action('plugins-sidebar', 'createSideMenu', array($thisfile, $t['MENU_TITLE'
  * Generate secure CSRF token
  */
 function cleanup_generate_token() {
+    /* Prefer GetSimple's own nonce (signature-based, no PHP session needed —
+       the same mechanism the core uses for page deletes). The session token
+       below is only a fallback for installs without the core helpers. */
+    if (function_exists('get_nonce')) {
+        return get_nonce('cleanup_action', 'Cleanup.php');
+    }
+
     if (function_exists('session_status')) {
         if (session_status() === PHP_SESSION_NONE) {
             @session_start();
@@ -246,6 +253,11 @@ function cleanup_generate_token() {
  * Verify CSRF token
  */
 function cleanup_verify_token($token) {
+    /* Core nonce first (v3.1.1): works even when PHP sessions are unavailable. */
+    if (function_exists('check_nonce') && check_nonce((string)$token, 'cleanup_action', 'Cleanup.php')) {
+        return true;
+    }
+
     if (function_exists('session_status')) {
         if (session_status() === PHP_SESSION_NONE) {
             @session_start();
