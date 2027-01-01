@@ -1,10 +1,10 @@
 <?php
 /*
-Plugin Name: Plugin Cleanup (Secure Edition)
-Description: Find and safely delete inactive plugins with all their files and detected data — including orphaned files from previously removed plugins.
-Version: 2.1 (Security Hardened)
-Author: Fahad4x4 (Security Enhanced)
-Author URI: https://getsimple-ce.ovh/
+Plugin Name: Plugin Cleanup
+Description: Find and safely delete inactive plugins with all their files and detected data — including orphaned files from previously removed plugins. Deletions can be backed up and restored, and every action supports a dry-run preview.
+Version: 3.1.1
+Author: Fahad4x4
+Author URI: https://github.com/fahad4x4
 License: MIT
 */
 
@@ -31,7 +31,7 @@ $thisfile = basename(__FILE__, ".php");
 // ============================================================================
 define('CLEANUP_LOG_FILE', GSDATAOTHERPATH . 'cleanup_audit.log');
 define('CLEANUP_MAX_FILE_SIZE', 10485760); // 10MB limit for single file operations
-define('CLEANUP_VERSION', '2.1');
+define('CLEANUP_VERSION', '3.1.1');
 
 // ============================================================================
 // TRANSLATIONS
@@ -88,6 +88,34 @@ $translations = array(
         'NOTE_LOGGED'         => 'Note: All operations have been logged for security audit.',
         'DETECTED_METHODS'    => 'Detected methods',
         'REFRESH_PAGE'        => 'Refresh Page',
+
+        // v3: backup / restore / dry-run
+        'BACKUP_LABEL'         => 'Keep a restorable backup before deleting (recommended)',
+        'DRY_RUN_LABEL'        => 'Dry run: preview only, delete nothing',
+        'DRY_RUN_TITLE'        => 'Dry run — nothing was deleted',
+        'BACKUP_SAVED_TO'      => 'Backup saved to',
+        'BACKUP_FAILED'        => 'Could not create the backup folder — nothing was deleted',
+        'SPACE_FREED'          => 'Space freed',
+        'SPACE_WOULD_FREE'     => 'Space that would be freed',
+        'WOULD_DELETE'         => 'Would delete',
+        'BACKUP_SECTION'       => 'Cleanup Backups',
+        'BACKUP_SECTION_DESC'  => 'Every deletion made with the backup option enabled is kept here and can be restored.',
+        'BACKUP_NONE'          => 'No backups yet.',
+        'RESTORE'              => 'Restore',
+        'RESTORE_CONFIRM'      => 'Restore this backup? Existing files are never overwritten.',
+        'RESTORE_DONE'         => 'Restore report',
+        'RESTORE_SKIPPED'      => 'Skipped (already exists)',
+        'RESTORE_RESTORED'     => 'Restored',
+        'ITEMS'                => 'Items',
+        'CREATED'              => 'Created',
+        'DRY_RUN'              => 'Dry run',
+        // v3.1: orphaned data folders
+        'ORPHANED_DIRS'        => 'Orphaned Data Folders',
+        'ORPHANED_DIRS_DESC'   => 'Folders inside data/other/ that match no installed plugin and are not mentioned in any plugin source. Review them carefully before deleting — a plugin may build the folder name indirectly.',
+        'ORPHANED_DIRS_BUTTON' => 'Delete Selected Orphaned Folders',
+        'ORPHANED_DIRS_COUNT'  => 'files',
+        // end v3.1
+        // end v3
     ),
     'ar' => array(
         'PLUGIN_TITLE'        => 'تنظيف الإضافات',
@@ -140,12 +168,41 @@ $translations = array(
         'NOTE_LOGGED'         => 'ملاحظة: تم تسجيل جميع العمليات لأغراض التدقيق الأمني.',
         'DETECTED_METHODS'    => 'الطرق المكتشفة',
         'REFRESH_PAGE'        => 'تحديث الصفحة',
+
+        // v3: backup / restore / dry-run
+        'BACKUP_LABEL'         => 'الاحتفاظ بنسخة احتياطية قابلة للاستعادة قبل الحذف (موصى به)',
+        'DRY_RUN_LABEL'        => 'معاينة فقط بدون حذف (Dry run)',
+        'DRY_RUN_TITLE'        => 'معاينة فقط — لم يُحذف شيء',
+        'BACKUP_SAVED_TO'      => 'حُفظت النسخة الاحتياطية في',
+        'BACKUP_FAILED'        => 'تعذّر إنشاء مجلد النسخة الاحتياطية — لم يُحذف شيء',
+        'SPACE_FREED'          => 'المساحة المحرَّرة',
+        'SPACE_WOULD_FREE'     => 'المساحة التي ستُحرَّر',
+        'WOULD_DELETE'         => 'سيُحذف',
+        'BACKUP_SECTION'       => 'النسخ الاحتياطية للتنظيف',
+        'BACKUP_SECTION_DESC'  => 'كل عملية حذف تمّت مع خيار النسخ الاحتياطي محفوظة هنا ويمكن استعادتها.',
+        'BACKUP_NONE'          => 'لا توجد نسخ احتياطية بعد.',
+        'RESTORE'              => 'استعادة',
+        'RESTORE_CONFIRM'      => 'استعادة هذه النسخة؟ لن يُستبدل أي ملف موجود مسبقًا.',
+        'RESTORE_DONE'         => 'تقرير الاستعادة',
+        'RESTORE_SKIPPED'      => 'تم التخطي (موجود مسبقًا)',
+        'RESTORE_RESTORED'     => 'مُستعاد',
+        'ITEMS'                => 'العناصر',
+        'CREATED'              => 'التاريخ',
+        'DRY_RUN'              => 'معاينة',
+        // v3.1: orphaned data folders
+        'ORPHANED_DIRS'        => 'مجلدات البيانات اليتيمة',
+        'ORPHANED_DIRS_DESC'   => 'مجلدات داخل data/other/ لا تطابق أي إضافة مثبّتة ولا يذكرها كود أي إضافة. راجعها جيداً قبل الحذف — قد تبني إضافة اسم المجلد بشكل غير مباشر.',
+        'ORPHANED_DIRS_BUTTON' => 'حذف المجلدات اليتيمة المختارة',
+        'ORPHANED_DIRS_COUNT'  => 'ملف',
+        // end v3.1
+        // end v3
     )
 );
 
-$lang = substr($LANG, 0, 2);
-$lang = isset($translations[$lang]) ? $lang : 'en';
-$t    = $translations[$lang];
+$cleanup_lang = isset($LANG) ? substr((string) $LANG, 0, 2) : 'en';
+$cleanup_lang = isset($translations[$cleanup_lang]) ? $cleanup_lang : 'en';
+$lang         = $cleanup_lang;
+$t            = $translations[$lang];
 
 // ============================================================================
 // PLUGIN REGISTRATION
@@ -170,6 +227,13 @@ add_action('plugins-sidebar', 'createSideMenu', array($thisfile, $t['MENU_TITLE'
  * Generate secure CSRF token
  */
 function cleanup_generate_token() {
+    /* Prefer GetSimple's own nonce (signature-based, no PHP session needed —
+       the same mechanism the core uses for page deletes). The session token
+       below is only a fallback for installs without the core helpers. */
+    if (function_exists('get_nonce')) {
+        return get_nonce('cleanup_action', 'Cleanup.php');
+    }
+
     if (function_exists('session_status')) {
         if (session_status() === PHP_SESSION_NONE) {
             @session_start();
@@ -189,6 +253,11 @@ function cleanup_generate_token() {
  * Verify CSRF token
  */
 function cleanup_verify_token($token) {
+    /* Core nonce first (v3.1.1): works even when PHP sessions are unavailable. */
+    if (function_exists('check_nonce') && check_nonce((string)$token, 'cleanup_action', 'Cleanup.php')) {
+        return true;
+    }
+
     if (function_exists('session_status')) {
         if (session_status() === PHP_SESSION_NONE) {
             @session_start();
@@ -217,11 +286,11 @@ function cleanup_check_permissions() {
     if (!defined('IN_GS')) {
         return false;
     }
-    // Basic login check: admin cookie
-    if (!isset($_COOKIE['GS_ADMIN_USERNAME']) || $_COOKIE['GS_ADMIN_USERNAME'] === '') {
-        return false;
+    // Prefer the core session check when available; fall back to the cookie.
+    if (function_exists('cookie_check')) {
+        return cookie_check();
     }
-    return true;
+    return isset($_COOKIE['GS_ADMIN_USERNAME']) && $_COOKIE['GS_ADMIN_USERNAME'] !== '';
 }
 
 /**
@@ -299,7 +368,21 @@ function cleanup_log_security_event($message, $severity = 'medium') {
         $_COOKIE['GS_ADMIN_USERNAME'] ?? 'unknown',
         $message
     );
-    error_log($log_entry, 3, CLEANUP_LOG_FILE);
+    cleanup_log_write($log_entry);
+}
+
+/**
+ * Append a line to the audit log, rotating it once it passes 512 KB
+ * (keeps cleanup_audit.log + .1 + .2).
+ */
+function cleanup_log_write($line) {
+    $file = CLEANUP_LOG_FILE;
+    if (is_file($file) && filesize($file) > 524288) {
+        @unlink($file . '.2');
+        if (is_file($file . '.1')) @rename($file . '.1', $file . '.2');
+        @rename($file, $file . '.1');
+    }
+    error_log($line, 3, $file);
 }
 
 /**
@@ -316,7 +399,267 @@ function cleanup_log_deletion($plugin_id, $files, $success = true) {
         count($files),
         implode(', ', array_slice($files, 0, 10)) . (count($files) > 10 ? '...' : '')
     );
-    error_log($log_entry, 3, CLEANUP_LOG_FILE);
+    cleanup_log_write($log_entry);
+}
+
+
+// ============================================================================
+// BACKUP & RESTORE (v3)
+// ============================================================================
+/**
+ * Root folder that holds every cleanup backup set.
+ */
+function cleanup_backup_root() {
+    return GSROOTPATH . 'backups/cleanup/';
+}
+
+/**
+ * Deny direct web access to a backup folder.
+ */
+function cleanup_backup_protect($dir) {
+    $ht = rtrim($dir, '/\\') . '/.htaccess';
+    if (!file_exists($ht)) {
+        @file_put_contents($ht, "# Plugin Cleanup backup - no direct access\nRequire all denied\nDeny from all\n");
+    }
+}
+
+/**
+ * Create a fresh, timestamped backup set folder.
+ */
+function cleanup_new_backup_set() {
+    $root = cleanup_backup_root();
+    if (!is_dir($root)) @mkdir($root, 0755, true);
+    if (!is_dir($root)) return '';
+    cleanup_backup_protect($root);
+
+    $name = date('Ymd-His');
+    $set  = $root . $name;
+    $i    = 1;
+    while (is_dir($set)) {
+        $set = $root . $name . '-' . (++$i);
+    }
+    if (!@mkdir($set, 0755, true)) return '';
+    cleanup_backup_protect($set);
+    return $set;
+}
+
+/**
+ * Path of $path relative to the site root, or '' when outside it.
+ */
+function cleanup_relative_path($path) {
+    $root = rtrim(realpath(GSROOTPATH), '/\\') . '/';
+    $real = realpath($path);
+    if ($real === false || strpos($real, $root) !== 0) return '';
+    return str_replace('\\', '/', substr($real, strlen($root)));
+}
+
+/**
+ * Move a file or folder into the backup set, keeping its relative path.
+ */
+function cleanup_backup_move($src, $set) {
+    $rel = cleanup_relative_path($src);
+    if ($rel === '') return false;
+
+    $real = realpath($src);
+    $dest = rtrim($set, '/\\') . '/' . $rel;
+    $dir  = dirname($dest);
+    if (!is_dir($dir)) @mkdir($dir, 0755, true);
+
+    if (@rename($real, $dest)) return true;
+
+    if (is_dir($real)) {
+        return cleanup_copy_dir($real, $dest) && cleanup_remove_directory(rtrim($real, '/\\') . '/');
+    }
+    if (@copy($real, $dest)) {
+        return @unlink($real);
+    }
+    return false;
+}
+
+/**
+ * Recursively copy a directory.
+ */
+function cleanup_copy_dir($src, $dst) {
+    if (!is_dir($src)) return false;
+    if (!is_dir($dst) && !@mkdir($dst, 0755, true)) return false;
+
+    $ok = true;
+    foreach (scandir($src) as $item) {
+        if ($item === '.' || $item === '..') continue;
+        $from = rtrim($src, '/\\') . '/' . $item;
+        $to   = rtrim($dst, '/\\') . '/' . $item;
+        if (is_dir($from)) {
+            $ok = cleanup_copy_dir($from, $to) && $ok;
+        } else {
+            $ok = @copy($from, $to) && $ok;
+        }
+    }
+    return $ok;
+}
+
+/**
+ * Total size of a file or a directory.
+ */
+function cleanup_dir_size($path) {
+    if (is_file($path)) return (int)@filesize($path);
+    if (!is_dir($path)) return 0;
+
+    $size = 0;
+    $it   = new RecursiveIteratorIterator(
+        new RecursiveDirectoryIterator($path, FilesystemIterator::SKIP_DOTS),
+        RecursiveIteratorIterator::LEAVES_ONLY
+    );
+    foreach ($it as $file) {
+        if ($file->isFile()) $size += (int)$file->getSize();
+    }
+    return $size;
+}
+
+function cleanup_backup_write_manifest($set, $manifest) {
+    @file_put_contents(
+        rtrim($set, '/\\') . '/manifest.json',
+        json_encode($manifest, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT)
+    );
+}
+
+/**
+ * Every backup set, newest first.
+ */
+function cleanup_list_backups() {
+    $root = cleanup_backup_root();
+    $out  = array();
+    if (!is_dir($root)) return $out;
+
+    foreach (scandir($root) as $name) {
+        if ($name === '.' || $name === '..') continue;
+        $dir = $root . $name;
+        if (!is_dir($dir)) continue;
+
+        $info = array(
+            'name'    => $name,
+            'created' => date('Y-m-d H:i', (int)@filemtime($dir)),
+            'items'   => 0,
+            'bytes'   => 0,
+            'plugins' => array(),
+            'dry'     => false,
+        );
+        $file = $dir . '/manifest.json';
+        if (is_file($file)) {
+            $m = json_decode((string)@file_get_contents($file), true);
+            if (is_array($m)) {
+                $info['items']   = isset($m['items']) ? count($m['items']) : 0;
+                $info['bytes']   = isset($m['bytes']) ? (int)$m['bytes'] : 0;
+                $info['plugins'] = (isset($m['plugins']) && is_array($m['plugins'])) ? $m['plugins'] : array();
+                if (!empty($m['created'])) $info['created'] = date('Y-m-d H:i', strtotime((string)$m['created']));
+                $info['dry'] = !empty($m['dry_run']);
+            }
+        }
+        $out[] = $info;
+    }
+
+    usort($out, function ($a, $b) {
+        return strcmp($b['name'], $a['name']);
+    });
+    return $out;
+}
+
+/**
+ * Copy the files of a backup set back to where they came from.
+ * Existing files are never overwritten.
+ */
+function cleanup_restore_set($set_name) {
+    $set_name = basename((string)$set_name);
+    $set      = cleanup_backup_root() . $set_name;
+    $result   = array('restored' => 0, 'skipped' => 0, 'errors' => 0, 'details' => array());
+
+    if ($set_name === '' || !is_dir($set)) {
+        $result['errors'] = 1;
+        $result['details'][] = 'Backup not found';
+        return $result;
+    }
+
+    $it = new RecursiveIteratorIterator(
+        new RecursiveDirectoryIterator($set, FilesystemIterator::SKIP_DOTS),
+        RecursiveIteratorIterator::LEAVES_ONLY
+    );
+
+    foreach ($it as $file) {
+        if (!$file->isFile()) continue;
+
+        $rel = str_replace('\\', '/', substr($file->getPathname(), strlen($set) + 1));
+        if ($rel === 'manifest.json' || $rel === '.htaccess') continue;
+
+        /* Only restore paths this plugin is allowed to touch. */
+        if (!preg_match('#^(plugins|data/other|data/uploads|theme)/#', $rel)) {
+            $result['details'][] = array('skipped', $rel);
+            $result['skipped']++;
+            continue;
+        }
+
+        $target = GSROOTPATH . $rel;
+        if (file_exists($target)) {
+            $result['details'][] = array('skipped', $rel);
+            $result['skipped']++;
+            continue;
+        }
+
+        $dir = dirname($target);
+        if (!is_dir($dir)) @mkdir($dir, 0755, true);
+
+        if (@copy($file->getPathname(), $target)) {
+            $result['details'][] = array('restored', $rel);
+            $result['restored']++;
+        } else {
+            $result['details'][] = array('error', $rel);
+            $result['errors']++;
+        }
+    }
+
+    cleanup_log_write(sprintf(
+        "[%s] [RESTORE] [User: %s] set: %s | restored: %d | skipped: %d | errors: %d\n",
+        date('Y-m-d H:i:s'),
+        isset($_COOKIE['GS_ADMIN_USERNAME']) ? $_COOKIE['GS_ADMIN_USERNAME'] : 'unknown',
+        $set_name,
+        $result['restored'],
+        $result['skipped'],
+        $result['errors']
+    ));
+
+    return $result;
+}
+
+
+/**
+ * Render the outcome of a restore operation.
+ */
+function cleanup_render_restore_report($result, $t) {
+    echo '<div style="max-width: 1200px;">';
+    echo '<h2 style="color: #333; margin-top: 0;">↩ ' . htmlspecialchars($t['RESTORE_DONE']) . '</h2>';
+
+    echo '<div style="display: flex; gap: 15px; margin: 15px 0;">';
+    echo '<div style="background: #c8e6c9; padding: 12px 18px; border-radius: 4px;"><strong>' . htmlspecialchars($t['RESTORE_RESTORED']) . ':</strong> ' . (int) $result['restored'] . '</div>';
+    echo '<div style="background: #fff3e0; padding: 12px 18px; border-radius: 4px;"><strong>' . htmlspecialchars($t['RESTORE_SKIPPED']) . ':</strong> ' . (int) $result['skipped'] . '</div>';
+    if (!empty($result['errors'])) {
+        echo '<div style="background: #ffcdd2; padding: 12px 18px; border-radius: 4px;"><strong>' . htmlspecialchars($t['ERRORS']) . ':</strong> ' . (int) $result['errors'] . '</div>';
+    }
+    echo '</div>';
+
+    if (!empty($result['details'])) {
+        echo '<ul style="background: #f5f5f5; padding: 12px 24px; border-radius: 4px; list-style: none;">';
+        foreach ($result['details'] as $detail) {
+            if (is_array($detail)) {
+                $icon = $detail[0] === 'restored' ? '✓' : ($detail[0] === 'error' ? '✗' : '⏭');
+                $text = $icon . ' ' . $detail[1];
+            } else {
+                $text = (string) $detail;
+            }
+            echo '<li style="padding: 4px 0;">' . htmlspecialchars($text) . '</li>';
+        }
+        echo '</ul>';
+    }
+
+    echo '<p style="margin-top: 15px;"><a class="submit" href="?id=' . htmlspecialchars($GLOBALS['thisfile'], ENT_QUOTES) . '" style="text-decoration: none; padding: 8px 16px; border-radius: 4px;">🔄 ' . htmlspecialchars($t['REFRESH_PAGE']) . '</a></p>';
+    echo '</div>';
 }
 
 // ============================================================================
@@ -356,6 +699,11 @@ function cleanup_plugins_show() {
             cleanup_log_security_event("CSRF token validation failed", 'high');
             return;
         }
+        if (isset($_POST['cleanup_action']) && $_POST['cleanup_action'] === 'restore' && !empty($_POST['cleanup_restore_set'])) {
+            $restore = cleanup_restore_set($_POST['cleanup_restore_set']);
+            cleanup_render_restore_report($restore, $t);
+            return;
+        }
         cleanup_process_deletion($_POST, $t);
         return;
     }
@@ -366,7 +714,7 @@ function cleanup_plugins_show() {
     $all_known_ids    = array_keys($all_plugins);
     $orphaned_files   = cleanup_get_orphaned_data_files($all_known_ids);
     ?>
-    <div style="max-width: 1200px;">
+    <div dir="<?php echo $lang === 'ar' ? 'rtl' : 'ltr'; ?>" style="max-width: 1200px;">
         <h2><?php echo htmlspecialchars($t['PAGE_TITLE']); ?> <span style="font-size: 14px; color: #999;">v<?php echo CLEANUP_VERSION; ?></span></h2>
         <!-- Security Notice -->
         <div style="background: #e3f2fd; padding: 12px; margin: 15px 0; border-radius: 4px; border-left: 4px solid #2196F3;">
@@ -502,6 +850,12 @@ function cleanup_plugins_show() {
                     <p style="margin: 0 0 10px 0; color: #e65100;">
                         ⚠️ <strong><?php echo htmlspecialchars($t['WARNING']); ?>:</strong> <?php echo htmlspecialchars($t['WARNING_DESC']); ?>
                     </p>
+                    <label style="display: block; margin: 8px 0; color: #333; cursor: pointer;">
+                        <input type="checkbox" name="cleanup_backup" value="1" checked> 💾 <?php echo htmlspecialchars($t['BACKUP_LABEL']); ?>
+                    </label>
+                    <label style="display: block; margin: 8px 0; color: #333; cursor: pointer;">
+                        <input type="checkbox" name="cleanup_dry_run" value="1"> 👁 <?php echo htmlspecialchars($t['DRY_RUN_LABEL']); ?>
+                    </label>
                     <input type="hidden" name="cleanup_action" value="1">
                     <button type="submit" class="submit" style="background: #f44336; color: white; padding: 10px 25px; border: none; cursor: pointer; border-radius: 4px; font-size: 14px;">
                         🗑️ <?php echo htmlspecialchars($t['DELETE_BUTTON']); ?>
@@ -529,6 +883,12 @@ function cleanup_plugins_show() {
                             <span style="color: #999; font-size: 12px;">(<?php echo htmlspecialchars($file_info['size']); ?> - <?php echo htmlspecialchars($file_info['type']); ?>)</span>
                         </label>
                     <?php endforeach; ?>
+                    <label style="display: block; margin: 8px 0; color: #333; cursor: pointer;">
+                        <input type="checkbox" name="cleanup_backup" value="1" checked> 💾 <?php echo htmlspecialchars($t['BACKUP_LABEL']); ?>
+                    </label>
+                    <label style="display: block; margin: 8px 0; color: #333; cursor: pointer;">
+                        <input type="checkbox" name="cleanup_dry_run" value="1"> 👁 <?php echo htmlspecialchars($t['DRY_RUN_LABEL']); ?>
+                    </label>
                     <input type="hidden" name="cleanup_action" value="1">
                     <input type="hidden" name="delete_orphaned" value="1">
                     <button type="submit" class="submit" style="background: #ff9800; color: white; padding: 10px 20px; border: none; border-radius: 4px; font-size: 14px; margin-top: 10px;">
@@ -536,6 +896,79 @@ function cleanup_plugins_show() {
                     </button>
                 </form>
             </div>
+        <?php endif; ?>
+
+        <?php $orphaned_dirs = cleanup_get_orphaned_data_dirs($all_known_ids); ?>
+        <?php if (!empty($orphaned_dirs)): ?>
+            <h3 style="color: #ff9800; border-bottom: 2px solid #ff9800; padding-bottom: 10px; margin-top: 30px;">
+                📁 <?php echo htmlspecialchars($t['ORPHANED_DIRS']); ?> (<?php echo count($orphaned_dirs); ?>)
+            </h3>
+            <div style="background: #fff8e1; border: 1px solid #ffe0b2; padding: 15px; margin: 15px 0; border-radius: 4px;">
+                <p style="color: #e65100; margin-top: 0;">
+                    ⚠️ <?php echo htmlspecialchars($t['ORPHANED_DIRS_DESC']); ?>
+                </p>
+                <form method="POST" onsubmit="return confirm(<?php echo htmlspecialchars(json_encode($t['WARNING_DESC']), ENT_QUOTES); ?>);">
+                    <input type="hidden" name="cleanup_token" value="<?php echo htmlspecialchars($token); ?>">
+                    <?php foreach ($orphaned_dirs as $dir_info): ?>
+                        <label style="display: block; margin: 8px 0; padding: 8px; background: #fffde7; border-radius: 4px;">
+                            <input type="checkbox" name="orphaned_files_to_delete[]" value="<?php echo htmlspecialchars($dir_info['path']); ?>" style="margin-right: 10px;">
+                            <strong>📁 <?php echo htmlspecialchars($dir_info['name']); ?>/</strong>
+                            <span style="color: #999; font-size: 12px;">(<?php echo (int) $dir_info['files']; ?> <?php echo htmlspecialchars($t['ORPHANED_DIRS_COUNT']); ?> - <?php echo htmlspecialchars($dir_info['size']); ?>)</span>
+                        </label>
+                    <?php endforeach; ?>
+                    <label style="display: block; margin: 8px 0; color: #333; cursor: pointer;">
+                        <input type="checkbox" name="cleanup_backup" value="1" checked> 💾 <?php echo htmlspecialchars($t['BACKUP_LABEL']); ?>
+                    </label>
+                    <label style="display: block; margin: 8px 0; color: #333; cursor: pointer;">
+                        <input type="checkbox" name="cleanup_dry_run" value="1"> 👁 <?php echo htmlspecialchars($t['DRY_RUN_LABEL']); ?>
+                    </label>
+                    <input type="hidden" name="cleanup_action" value="1">
+                    <input type="hidden" name="delete_orphaned" value="1">
+                    <button type="submit" class="submit" style="background: #ff9800; color: white; padding: 10px 20px; border: none; border-radius: 4px; font-size: 14px; margin-top: 10px;">
+                        🧹 <?php echo htmlspecialchars($t['ORPHANED_DIRS_BUTTON']); ?>
+                    </button>
+                </form>
+            </div>
+        <?php endif; ?>
+
+        <!-- Backups (v3) -->
+        <?php $cleanup_backups = cleanup_list_backups(); ?>
+        <h3 style="color: #4527a0; border-bottom: 2px solid #5e35b1; padding-bottom: 10px; margin-top: 30px;">
+            💾 <?php echo htmlspecialchars($t['BACKUP_SECTION']); ?> (<?php echo count($cleanup_backups); ?>)
+        </h3>
+        <p style="color: #666; margin-top: 0;"><?php echo htmlspecialchars($t['BACKUP_SECTION_DESC']); ?></p>
+        <?php if (empty($cleanup_backups)): ?>
+            <p style="color: #999; padding: 10px; background: #f5f5f5; border-radius: 4px;"><?php echo htmlspecialchars($t['BACKUP_NONE']); ?></p>
+        <?php else: ?>
+            <table style="width: 100%; border-collapse: collapse; margin-bottom: 20px;">
+                <thead>
+                    <tr style="background: #ede7f6;">
+                        <th style="padding: 10px; text-align: left; border: 1px solid #b39ddb;"><?php echo htmlspecialchars($t['CREATED']); ?></th>
+                        <th style="padding: 10px; text-align: center; border: 1px solid #b39ddb;"><?php echo htmlspecialchars($t['ITEMS']); ?></th>
+                        <th style="padding: 10px; text-align: center; border: 1px solid #b39ddb;"><?php echo htmlspecialchars($t['SIZE']); ?></th>
+                        <th style="padding: 10px; text-align: left; border: 1px solid #b39ddb;"><?php echo htmlspecialchars($t['PLUGIN_NAME']); ?></th>
+                        <th style="padding: 10px; border: 1px solid #b39ddb;"></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($cleanup_backups as $backup): ?>
+                        <tr>
+                            <td style="padding: 10px; border: 1px solid #e0e0e0;"><?php echo htmlspecialchars($backup['created']); ?></td>
+                            <td style="padding: 10px; text-align: center; border: 1px solid #e0e0e0;"><?php echo (int) $backup['items']; ?></td>
+                            <td style="padding: 10px; text-align: center; border: 1px solid #e0e0e0;"><?php echo htmlspecialchars(cleanup_format_size($backup['bytes'])); ?></td>
+                            <td style="padding: 10px; border: 1px solid #e0e0e0;"><?php echo htmlspecialchars(implode(', ', $backup['plugins'])); ?></td>
+                            <td style="padding: 10px; border: 1px solid #e0e0e0; text-align: center;">
+                                <form method="POST" style="display: inline;" onsubmit="return confirm(<?php echo htmlspecialchars(json_encode($t['RESTORE_CONFIRM']), ENT_QUOTES); ?>);">
+                                    <input type="hidden" name="cleanup_token" value="<?php echo htmlspecialchars($token); ?>">
+                                    <input type="hidden" name="cleanup_action" value="restore">
+                                    <input type="hidden" name="cleanup_restore_set" value="<?php echo htmlspecialchars($backup['name']); ?>">
+                                    <button type="submit" class="submit" style="background: #5e35b1; color: white; padding: 6px 14px; border: none; border-radius: 4px; cursor: pointer; font-size: 13px;">↩ <?php echo htmlspecialchars($t['RESTORE']); ?></button>
+                                </form>
+                            </td>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
         <?php endif; ?>
     </div>
     <script>
@@ -800,6 +1233,7 @@ function cleanup_get_plugin_sources() {
 
     $sources     = array();
     $plugins_dir = GSPLUGINPATH;
+    $budget      = 4 * 1024 * 1024; // 4 MB total read budget
 
     if (!is_dir($plugins_dir)) {
         return $sources;
@@ -810,28 +1244,57 @@ function cleanup_get_plugin_sources() {
         return $sources;
     }
 
-    foreach ($entries as $file) {
-        if (substr($file, -4) !== '.php') {
+    foreach ($entries as $entry) {
+        if ($entry === '.' || $entry === '..') continue;
+        $path = $plugins_dir . $entry;
+
+        /* Main plugin file */
+        if (substr($entry, -4) === '.php' && is_file($path)) {
+            $plugin_id = substr($entry, 0, -4);
+            $code = cleanup_read_source($path, 102400);
+            if ($code !== '') {
+                $sources[$plugin_id] = $code;
+                $budget -= strlen($code);
+            }
             continue;
         }
 
-        $plugin_id = substr($file, 0, -4);
-        $path      = $plugins_dir . $file;
-
-        $h = @fopen($path, 'r');
-        if ($h === false) {
-            continue;
-        }
-
-        $code = fread($h, 102400); // 100KB max per plugin
-        fclose($h);
-
-        if ($code !== false) {
-            $sources[$plugin_id] = $code;
+        /* Files inside a plugin folder (includes, modules, …) — v3.1:
+           many plugins keep their data-file names in an include, not in the
+           main file, so folders were previously missed. */
+        if (is_dir($path) && !is_link($path) && $budget > 0) {
+            try {
+                $it = new RecursiveIteratorIterator(
+                    new RecursiveDirectoryIterator($path, FilesystemIterator::SKIP_DOTS),
+                    RecursiveIteratorIterator::LEAVES_ONLY
+                );
+                foreach ($it as $file) {
+                    if ($budget <= 0) break;
+                    if (!$file->isFile() || strtolower($file->getExtension()) !== 'php') continue;
+                    $code = cleanup_read_source($file->getPathname(), 65536);
+                    if ($code !== '') {
+                        $sources[] = $code;
+                        $budget -= strlen($code);
+                    }
+                }
+            } catch (Exception $e) {
+                // unreadable folder: skip
+            }
         }
     }
 
     return $sources;
+}
+
+/**
+ * Read at most $max bytes of a source file.
+ */
+function cleanup_read_source($path, $max = 65536) {
+    $h = @fopen($path, 'rb');
+    if ($h === false) return '';
+    $code = fread($h, $max);
+    fclose($h);
+    return $code === false ? '' : $code;
 }
 
 /**
@@ -1087,6 +1550,104 @@ function cleanup_get_orphaned_data_files($known_plugin_ids) {
     return $orphaned;
 }
 
+/**
+ * Normalise an identifier: lowercase letters and digits only.
+ */
+function cleanup_norm_id($value) {
+    return strtolower(preg_replace('/[^a-z0-9]/i', '', (string)$value));
+}
+
+/**
+ * Candidate orphaned data folders: directories directly inside data/other/
+ * that match no installed plugin id (in either direction) and none of whose
+ * significant name tokens appear in any plugin's source.
+ *
+ * Deliberately conservative — shared/core folders (logs, categories, …) and
+ * anything whose name looks like a plugin id or a plugin keyword is skipped.
+ *
+ * @return array<int,array{name:string,path:string,size:string,bytes:int,files:int}>
+ */
+function cleanup_get_orphaned_data_dirs($known_plugin_ids) {
+    $out      = array();
+    $data_dir = GSDATAOTHERPATH;
+    if (!is_dir($data_dir)) return $out;
+
+    $core_dirs = array('logs', 'categories', 'cache', 'users', 'pages', 'uploads', 'backups', 'tmp', 'temp');
+
+    $known_norm = array();
+    foreach ((array)$known_plugin_ids as $id) {
+        $n = cleanup_norm_id($id);
+        if ($n !== '') $known_norm[] = $n;
+    }
+
+    $sources = cleanup_get_plugin_sources();
+    $entries = scandir($data_dir);
+    if ($entries === false) return $out;
+
+    foreach ($entries as $name) {
+        if ($name === '.' || $name === '..') continue;
+
+        $path = $data_dir . $name;
+        if (!is_dir($path) || is_link($path)) continue;
+        if (!cleanup_validate_path($path, $data_dir)) continue;
+        if (in_array(strtolower($name), $core_dirs, true)) continue;
+
+        $norm = cleanup_norm_id($name);
+        if ($norm === '') continue;
+
+        // Matches a known plugin id in either direction? → not orphan.
+        foreach ($known_norm as $k) {
+            if ($k === $norm || strpos($k, $norm) !== false || strpos($norm, $k) !== false) {
+                continue 2;
+            }
+        }
+
+        // Folder name (or one of its meaningful tokens) referenced in plugin code?
+        $tokens = preg_split('/[^A-Za-z0-9]+|(?<=[a-z])(?=[A-Z])/', $name, -1, PREG_SPLIT_NO_EMPTY);
+        $referenced = false;
+        foreach ($sources as $code) {
+            if (stripos($code, $name) !== false) {
+                $referenced = true;
+                break;
+            }
+            foreach ($tokens as $tok) {
+                if (strlen($tok) >= 4 && stripos($code, $tok) !== false) {
+                    $referenced = true;
+                    break 2;
+                }
+            }
+        }
+        if ($referenced) continue;
+
+        $files = 0;
+        $bytes = 0;
+        try {
+            $it = new RecursiveIteratorIterator(
+                new RecursiveDirectoryIterator($path, FilesystemIterator::SKIP_DOTS),
+                RecursiveIteratorIterator::LEAVES_ONLY
+            );
+            foreach ($it as $f) {
+                if ($f->isFile()) {
+                    $files++;
+                    $bytes += (int)$f->getSize();
+                }
+            }
+        } catch (Exception $e) {
+            // unreadable folder: report what we have
+        }
+
+        $out[] = array(
+            'name'  => $name,
+            'path'  => $path,
+            'size'  => cleanup_format_size($bytes),
+            'bytes' => $bytes,
+            'files' => $files,
+        );
+    }
+
+    return $out;
+}
+
 // ============================================================================
 // DELETION FUNCTIONS
 // ============================================================================
@@ -1094,73 +1655,154 @@ function cleanup_get_orphaned_data_files($known_plugin_ids) {
  * Process deletion (with enhanced security)
  */
 function cleanup_process_deletion($post_data, $t) {
+    $dry_run    = !empty($post_data['cleanup_dry_run']);
+    $use_backup = !empty($post_data['cleanup_backup']);
+
+    $has_plugins  = !empty($post_data['plugins_to_delete']);
+    $has_orphaned = !empty($post_data['orphaned_files_to_delete']);
+
+    // Check if nothing was selected
+    if (!$has_plugins && !$has_orphaned) {
+        echo '<div style="background: #ffcdd2; padding: 12px; margin: 15px 0; border-radius: 4px; border-left: 4px solid #c62828; color: #c62828;">';
+        echo '⚠️ ' . htmlspecialchars($t['NO_SELECTED']);
+        echo '</div>';
+        return;
+    }
+
+    $manifest = array(
+        'created' => date('c'),
+        'user'    => isset($_COOKIE['GS_ADMIN_USERNAME']) ? $_COOKIE['GS_ADMIN_USERNAME'] : '',
+        'dry_run' => $dry_run,
+        'plugins' => array(),
+        'items'   => array(),
+        'bytes'   => 0,
+    );
+
+    // Backup set (v3): deletions are moved here instead of being unlinked
+    $backup_set = '';
+    if (!$dry_run && $use_backup) {
+        $backup_set = cleanup_new_backup_set();
+        if ($backup_set === '') {
+            echo '<div style="background: #ffcdd2; padding: 12px; margin: 15px 0; border-radius: 4px; border-left: 4px solid #c62828; color: #c62828;">';
+            echo '✗ ' . htmlspecialchars($t['BACKUP_FAILED']);
+            echo '</div>';
+            return;
+        }
+    }
+
     $deleted       = 0;
     $errors        = 0;
     $skipped       = 0;
+    $bytes         = 0;
     $deletion_info = array();
 
+    /* Delete / back up / preview a single path. Returns true on success. */
+    $remove = function ($path, $label) use (&$deleted, &$errors, &$bytes, &$deletion_info, $dry_run, $backup_set, &$manifest, $t) {
+        $is_dir = is_dir($path);
+        $size   = cleanup_dir_size($path);
+        $rel    = cleanup_relative_path($path);
+
+        if ($rel === '') {
+            $errors++;
+            $deletion_info[] = '✗ ' . $label;
+            return false;
+        }
+
+        if ($dry_run) {
+            $bytes += $size;
+            $manifest['items'][] = array('path' => $rel, 'type' => $is_dir ? 'dir' : 'file', 'bytes' => $size);
+            $deletion_info[] = '👁 ' . $t['WOULD_DELETE'] . ': ' . $label . ' — ' . cleanup_format_size($size);
+            return true;
+        }
+
+        if ($backup_set !== '') {
+            if (cleanup_backup_move($path, $backup_set)) {
+                $bytes += $size;
+                $deleted++;
+                $manifest['items'][] = array('path' => $rel, 'type' => $is_dir ? 'dir' : 'file', 'bytes' => $size);
+                $deletion_info[] = '✓ ' . $label;
+                return true;
+            }
+            $errors++;
+            $deletion_info[] = '✗ ' . $label;
+            return false;
+        }
+
+        $ok = $is_dir
+            ? cleanup_remove_directory(rtrim($path, '/\\') . '/')
+            : @unlink($path);
+
+        if ($ok) {
+            $bytes += $size;
+            $deleted++;
+            $deletion_info[] = '✓ ' . $label;
+            return true;
+        }
+        $errors++;
+        $deletion_info[] = '✗ ' . $label;
+        return false;
+    };
+
     // Handle orphaned files
-    if (isset($post_data['delete_orphaned']) && !empty($post_data['orphaned_files_to_delete'])) {
+    if (!empty($post_data['delete_orphaned']) && !empty($post_data['orphaned_files_to_delete'])) {
         foreach ($post_data['orphaned_files_to_delete'] as $file_path) {
-            // Security: Validate path
             $safe_path = cleanup_validate_path($file_path, GSDATAOTHERPATH);
-            if (!$safe_path || !is_file($safe_path)) {
-                $deletion_info[] = "⚠️ Invalid path skipped: " . basename($file_path);
+            if (!$safe_path) {
+                $deletion_info[] = '⚠️ Invalid path skipped: ' . basename((string) $file_path);
                 $skipped++;
                 continue;
             }
 
-            // Security: Check if critical file
+            if (is_dir($safe_path) && !is_link($safe_path)) {
+                /* Orphaned data folder (v3.1) — never allow core folders. */
+                $protected_dirs = array('logs', 'categories', 'cache', 'users', 'pages', 'uploads', 'backups', 'tmp', 'temp');
+                if (in_array(strtolower(basename($safe_path)), $protected_dirs, true)) {
+                    $deletion_info[] = '🔒 Protected folder: ' . basename($safe_path);
+                    cleanup_log_security_event("Attempted to delete protected data folder: $safe_path", 'high');
+                    $skipped++;
+                    continue;
+                }
+                $remove($safe_path, 'data/other/' . basename($safe_path) . '/ (folder)');
+                continue;
+            }
+
+            if (!is_file($safe_path)) {
+                $deletion_info[] = '⚠️ Invalid path skipped: ' . basename((string) $file_path);
+                $skipped++;
+                continue;
+            }
             if (cleanup_is_critical_file($safe_path)) {
-                $deletion_info[] = "🔒 Protected critical file: " . basename($safe_path);
+                $deletion_info[] = '🔒 Protected critical file: ' . basename($safe_path);
                 cleanup_log_security_event("Attempted to delete critical file: $safe_path", 'high');
                 $skipped++;
                 continue;
             }
-
-            // Attempt deletion
-            if (@unlink($safe_path)) {
-                $deletion_info[] = "✓ Deleted orphaned file: " . basename($safe_path);
-                cleanup_log_deletion('orphaned', array(basename($safe_path)), true);
-                $deleted++;
-            } else {
-                $deletion_info[] = "✗ Failed to delete: " . basename($safe_path);
-                cleanup_log_deletion('orphaned', array(basename($safe_path)), false);
-                $errors++;
-            }
+            $remove($safe_path, 'data/other/' . basename($safe_path));
         }
     }
 
     // Handle plugins
-    if (isset($post_data['plugins_to_delete']) && !empty($post_data['plugins_to_delete'])) {
+    if (!empty($post_data['plugins_to_delete'])) {
         foreach ($post_data['plugins_to_delete'] as $plugin_id) {
             $plugin_id = cleanup_sanitize_plugin_id($plugin_id);
             if ($plugin_id === '') {
-                $deletion_info[] = "⚠️ Invalid plugin ID skipped";
+                $deletion_info[] = '⚠️ Invalid plugin ID skipped';
                 $skipped++;
                 continue;
             }
 
-            $deleted_files = array();
-            $plugin_errors = 0;
+            $deleted_before = $deleted;
+            $lines_before   = count($deletion_info);
+            $manifest['plugins'][] = $plugin_id;
 
             // Main file
             $plugin_file = GSPLUGINPATH . $plugin_id . '.php';
-            if (file_exists($plugin_file)) {
-                // Security: Validate it's really a plugin file
-                $safe_plugin_path = cleanup_validate_path($plugin_file, GSPLUGINPATH);
-                if ($safe_plugin_path && substr($safe_plugin_path, -4) === '.php') {
-                    if (@unlink($safe_plugin_path)) {
-                        $deletion_info[] = "✓ Deleted main file: $plugin_id.php";
-                        $deleted_files[] = "$plugin_id.php";
-                        $deleted++;
-                    } else {
-                        $deletion_info[] = "✗ Failed to delete: $plugin_id.php";
-                        $plugin_errors++;
-                        $errors++;
-                    }
+            if (is_file($plugin_file)) {
+                $safe_plugin = cleanup_validate_path($plugin_file, GSPLUGINPATH);
+                if ($safe_plugin && substr($safe_plugin, -4) === '.php') {
+                    $remove($safe_plugin, $plugin_id . '.php');
                 } else {
-                    $deletion_info[] = "⚠️ Invalid plugin path: $plugin_id.php";
+                    $deletion_info[] = '⚠️ Invalid plugin path: ' . $plugin_id . '.php';
                     $skipped++;
                 }
             }
@@ -1170,84 +1812,69 @@ function cleanup_process_deletion($post_data, $t) {
             if (is_dir($plugin_folder)) {
                 $safe_folder = cleanup_validate_path($plugin_folder, GSPLUGINPATH);
                 if ($safe_folder && is_dir($safe_folder)) {
-                    if (cleanup_remove_directory($safe_folder . (substr($safe_folder, -1) === '/' ? '' : '/'))) {
-                        $deletion_info[] = "✓ Deleted folder: $plugin_id/";
-                        $deleted_files[] = "$plugin_id/ (folder)";
-                        $deleted++;
-                    } else {
-                        $deletion_info[] = "✗ Failed to delete folder: $plugin_id/";
-                        $plugin_errors++;
-                        $errors++;
-                    }
+                    $remove($safe_folder, $plugin_id . '/ (folder)');
                 }
             }
 
             // Data folder
             $data_dir = GSDATAOTHERPATH . $plugin_id . '/';
             if (is_dir($data_dir)) {
-                $safe_data_dir = cleanup_validate_path($data_dir, GSDATAOTHERPATH);
-                if ($safe_data_dir && is_dir($safe_data_dir)) {
-                    if (cleanup_remove_directory($safe_data_dir . (substr($safe_data_dir, -1) === '/' ? '' : '/'))) {
-                        $deletion_info[] = "✓ Deleted data folder: /data/other/$plugin_id/";
-                        $deleted_files[] = "data/$plugin_id/ (folder)";
-                        $deleted++;
-                    } else {
-                        $deletion_info[] = "✗ Failed to delete data folder: /data/other/$plugin_id/";
-                        $plugin_errors++;
-                        $errors++;
-                    }
+                $safe_data = cleanup_validate_path($data_dir, GSDATAOTHERPATH);
+                if ($safe_data && is_dir($safe_data)) {
+                    $remove($safe_data, 'data/other/' . $plugin_id . '/ (folder)');
                 }
             }
 
             // User-selected extra data files
-            if (!empty($post_data['data_to_delete']) && !empty($post_data['data_to_delete'][$plugin_id])) {
+            if (!empty($post_data['data_to_delete'][$plugin_id])) {
                 foreach ($post_data['data_to_delete'][$plugin_id] as $data_file) {
                     $safe_path = cleanup_validate_path($data_file, GSDATAOTHERPATH);
                     if (!$safe_path || !is_file($safe_path)) {
-                        $deletion_info[] = "⚠️ Invalid data file path skipped";
+                        $deletion_info[] = '⚠️ Invalid data file path skipped';
                         $skipped++;
                         continue;
                     }
                     if (cleanup_is_critical_file($safe_path)) {
-                        $deletion_info[] = "🔒 Protected critical file: " . basename($safe_path);
+                        $deletion_info[] = '🔒 Protected critical file: ' . basename($safe_path);
                         cleanup_log_security_event("Attempted to delete critical file: $safe_path", 'high');
                         $skipped++;
                         continue;
                     }
-                    if (@unlink($safe_path)) {
-                        $deletion_info[] = "✓ Deleted data file: " . basename($safe_path);
-                        $deleted_files[] = basename($safe_path);
-                        $deleted++;
-                    } else {
-                        $deletion_info[] = "✗ Failed to delete: " . basename($safe_path);
-                        $plugin_errors++;
-                        $errors++;
-                    }
+                    $remove($safe_path, 'data/other/' . basename($safe_path));
                 }
             }
 
-            // Log the plugin deletion
-            if (!empty($deleted_files)) {
-                cleanup_log_deletion($plugin_id, $deleted_files, $plugin_errors === 0);
+            if ($deleted > $deleted_before) {
+                $lines = array_slice($deletion_info, $lines_before);
+                cleanup_log_deletion($plugin_id, $lines, true);
             }
         }
     }
 
-    // Check if nothing was selected
-    $has_plugins  = !empty($post_data['plugins_to_delete']);
-    $has_orphaned = !empty($post_data['orphaned_files_to_delete']);
-    if (!$has_plugins && !$has_orphaned) {
-        echo '<div style="background: #ffcdd2; padding: 12px; margin: 15px 0; border-radius: 4px; border-left: 4px solid #c62828; color: #c62828;">';
-        echo '⚠️ ' . htmlspecialchars($t['NO_SELECTED']);
-        echo '</div>';
-        return;
+    $manifest['bytes'] = $bytes;
+    if ($backup_set !== '') {
+        cleanup_backup_write_manifest($backup_set, $manifest);
     }
 
-    // Output report
-    echo '<div style="max-width: 1200px;">';
-    echo '<h2 style="color: #333; margin-top: 0;">🗑️ ' . htmlspecialchars($t['DELETION_REPORT']) . '</h2>';
+    if ($dry_run) {
+        cleanup_log_write(sprintf(
+            "[%s] [DRY-RUN] [User: %s] items: %d | would free: %s\n",
+            date('Y-m-d H:i:s'),
+            isset($_COOKIE['GS_ADMIN_USERNAME']) ? $_COOKIE['GS_ADMIN_USERNAME'] : 'unknown',
+            count($manifest['items']),
+            cleanup_format_size($bytes)
+        ));
+    }
 
-    // Details
+    // ---------------------------------------------------------------- report
+    echo '<div style="max-width: 1200px;">';
+
+    if ($dry_run) {
+        echo '<h2 style="color: #1565c0; margin-top: 0;">👁 ' . htmlspecialchars($t['DRY_RUN_TITLE']) . '</h2>';
+    } else {
+        echo '<h2 style="color: #333; margin-top: 0;">🗑️ ' . htmlspecialchars($t['DELETION_REPORT']) . '</h2>';
+    }
+
     if (!empty($deletion_info)) {
         echo '<div style="background: #f5f5f5; padding: 15px; margin: 15px 0; border-radius: 4px; border: 1px solid #ddd;">';
         echo '<h3 style="margin-top: 0; color: #333;">📋 ' . htmlspecialchars($t['DETAILS']) . ':</h3>';
@@ -1262,6 +1889,8 @@ function cleanup_process_deletion($post_data, $t) {
                 $color = '#f57c00';
             } elseif (strpos($info, '✗') === 0) {
                 $color = '#c62828';
+            } elseif (strpos($info, '👁') === 0) {
+                $color = '#1565c0';
             }
             echo '<li style="padding: 8px 0; color: ' . $color . '; border-bottom: 1px solid #e0e0e0;">' . htmlspecialchars($info) . '</li>';
         }
@@ -1289,7 +1918,20 @@ function cleanup_process_deletion($post_data, $t) {
         echo '<div style="color: #f57c00; font-size: 14px;">⚠️ ' . htmlspecialchars($t['PROTECTED_SKIPPED']) . '</div>';
         echo '</div>';
     }
+    if ($bytes > 0) {
+        echo '<div style="background: #e3f2fd; padding: 15px; border-radius: 4px; border-left: 4px solid #1565c0;">';
+        echo '<div style="font-size: 28px; font-weight: bold; color: #1565c0;">' . htmlspecialchars(cleanup_format_size($bytes)) . '</div>';
+        echo '<div style="color: #1565c0; font-size: 14px;">' . htmlspecialchars($dry_run ? $t['SPACE_WOULD_FREE'] : $t['SPACE_FREED']) . '</div>';
+        echo '</div>';
+    }
     echo '</div>';
+
+    if ($backup_set !== '') {
+        echo '<div style="margin-top: 20px; padding: 15px; background: #ede7f6; border-radius: 4px; border-left: 4px solid #5e35b1;">';
+        echo '<p style="margin: 0; color: #4527a0;">💾 <strong>' . htmlspecialchars($t['BACKUP_SAVED_TO']) . ':</strong> ';
+        echo '<code>' . htmlspecialchars('backups/cleanup/' . basename($backup_set)) . '</code></p>';
+        echo '</div>';
+    }
 
     // Actions
     echo '<div style="margin-top: 20px; padding: 15px; background: #e3f2fd; border-radius: 4px; border-left: 4px solid #2196F3;">';
